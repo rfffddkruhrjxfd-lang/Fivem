@@ -1,5 +1,5 @@
 
-name: Build iOS - Thai Roleplay
+name: THAI ROLEPLAY - iOS Build
 
 on:
   workflow_dispatch:
@@ -9,40 +9,47 @@ on:
 
 jobs:
   build-ios:
-    runs-on: macos-14
+    name: Build Thai Roleplay for iOS
+    runs-on: macos-15
 
     steps:
-      - name: Checkout source
+      - name: Checkout Repository
         uses: actions/checkout@v4
 
-      - name: Download Godot
+      - name: Install Godot 4.3
         run: |
-          curl -L -o godot.zip \
+          curl -fL -o godot.zip \
             https://github.com/godotengine/godot/releases/download/4.3-stable/Godot_v4.3-stable_macos.universal.zip
-          unzip godot.zip
+
+          unzip -q godot.zip
+
           sudo mv Godot.app /Applications/Godot.app
 
-      - name: Install Export Templates
+      - name: Install Godot Export Templates
         run: |
           mkdir -p "$HOME/Library/Application Support/Godot/export_templates/4.3.stable"
-          curl -L -o templates.tpz \
+
+          curl -fL -o templates.tpz \
             https://github.com/godotengine/godot/releases/download/4.3-stable/Godot_v4.3-stable_export_templates.tpz
+
           mkdir template_tmp
-          unzip templates.tpz -d template_tmp
+          unzip -q templates.tpz -d template_tmp
+
           cp template_tmp/templates/* \
             "$HOME/Library/Application Support/Godot/export_templates/4.3.stable/"
 
-      - name: Create iOS Export Preset
+      - name: Configure iOS Export
         env:
           TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
         run: |
           if [ -z "$TEAM_ID" ]; then
-            echo "Missing APPLE_TEAM_ID secret"
+            echo "ERROR: Missing APPLE_TEAM_ID secret"
             exit 1
           fi
 
           cat > export_presets.cfg <<EOF
           [preset.0]
+
           name="iOS"
           platform="iOS"
           runnable=true
@@ -58,21 +65,36 @@ jobs:
           encrypt_directory=false
 
           [preset.0.options]
+
           application/app_store_team_id="$TEAM_ID"
           application/bundle_identifier="com.thairoleplay.mobile"
           EOF
 
-      - name: Export iOS Xcode Project
+      - name: Verify Godot Project
         run: |
-          mkdir -p build/ios
+          test -f project.godot
+          test -f export_presets.cfg
+
           /Applications/Godot.app/Contents/MacOS/Godot \
             --headless \
             --path . \
-            --export-release "iOS" build/ios/ThaiRoleplay.xcodeproj
+            --editor \
+            --quit
 
-      - name: Upload Xcode Project
+      - name: Export iOS Project
+        run: |
+          mkdir -p build/ios
+
+          /Applications/Godot.app/Contents/MacOS/Godot \
+            --headless \
+            --path . \
+            --export-debug "iOS" \
+            build/ios/ThaiRoleplay.zip
+
+      - name: Upload iOS Build
         uses: actions/upload-artifact@v4
         with:
-          name: ThaiRoleplay-iOS-Xcode
-          path: build/ios/
+          name: THAI-ROLEPLAY-iOS
+          path: build/ios/ThaiRoleplay.zip
           if-no-files-found: error
+          retention-days: 14
